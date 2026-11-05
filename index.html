@@ -4382,100 +4382,7 @@ let nextTermOpeningDate = null;
   }
   }
 
-try {
 
-  const currentTermNumber =
-    Number(termResult.data.term_number);
-
-  if (currentTermNumber < 3) {
-
-    /*
-     * Term 1 → Term 2
-     * Term 2 → Term 3
-     */
-
-    const nextTermResult =
-      await db
-        .from("terms")
-        .select("opening_date")
-        .eq(
-          "academic_year_id",
-          termResult.data.academic_years?.id
-        )
-        .eq(
-          "term_number",
-          currentTermNumber + 1
-        )
-        .single();
-
-    if (!nextTermResult.error) {
-
-      nextTermOpeningDate =
-        nextTermResult.data?.opening_date || null;
-
-    }
-
-  } else {
-
-    /*
-     * Term 3 → next academic year's Term 1
-     */
-
-    const nextYearResult =
-      await db
-        .from("academic_years")
-        .select("id")
-        .eq(
-          "school_id",
-          schoolResult.data.id
-        )
-        .eq(
-          "year",
-          Number(academicYear) + 1
-        )
-        .maybeSingle();
-
-    if (
-      !nextYearResult.error &&
-      nextYearResult.data
-    ) {
-
-      const nextTermResult =
-        await db
-          .from("terms")
-          .select("opening_date")
-          .eq(
-            "academic_year_id",
-            nextYearResult.data.id
-          )
-          .eq(
-            "term_number",
-            1
-          )
-          .maybeSingle();
-
-      if (
-        !nextTermResult.error &&
-        nextTermResult.data
-      ) {
-
-        nextTermOpeningDate =
-          nextTermResult.data.opening_date || null;
-
-      }
-
-    }
-
-  }
-
-} catch (nextTermError) {
-
-  console.error(
-    "NEXT TERM DATE ERROR:",
-    nextTermError
-  );
-
-}
 let totalMarks = 0;
 let totalPossible = 0;
 
@@ -4487,8 +4394,25 @@ results.forEach(
     const selectedTermNumber =
   Number(termNumber);
 
+const learnerGradeNumber =
+  Number(learner.grades?.grade_number);
+
+const is2027AssessmentStructure =
+  Number(academicYear) === 2027;
+
 const expectedAssessmentName =
-  `END TERM ${selectedTermNumber}`;
+  is2027AssessmentStructure &&
+  selectedTermNumber === 3 &&
+  (learnerGradeNumber === 6 || learnerGradeNumber === 9)
+    ? "ASSESSMENT 3"
+    : `END TERM ${selectedTermNumber}`;
+
+// Only use results belonging to the selected academic term.
+if (
+  result.assessments?.term_id !== selectedTermId
+) {
+  return;
+}
 
 const resultAssessmentName =
   String(

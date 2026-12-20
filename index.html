@@ -4718,13 +4718,35 @@ Object.keys(bestResultsByArea).forEach(
   }
 );
 
+const reportGradeNumber =
+  learner.assessmentGradeNumber;
+
+const achievementPoints = {
+  EE1: 8, EE2: 7, ME1: 6, ME2: 5,
+  AE1: 4, AE2: 3, BE1: 2, BE2: 1
+};
+
+let totalPoints = 0;
+
+if (reportGradeNumber >= 7 && reportGradeNumber <= 9) {
+  Object.values(bestResultsByArea).forEach(function(result) {
+    const score = Number(result.score);
+    let areaLevel = "BE2";
+    if (score >= 90) areaLevel = "EE1";
+    else if (score >= 75) areaLevel = "EE2";
+    else if (score >= 58) areaLevel = "ME1";
+    else if (score >= 41) areaLevel = "ME2";
+    else if (score >= 31) areaLevel = "AE1";
+    else if (score >= 21) areaLevel = "AE2";
+    else if (score >= 11) areaLevel = "BE1";
+    totalPoints += achievementPoints[areaLevel];
+  });
+}
+
 /*
  * Set total possible marks according
  * to the learner's grade.
  */
-const reportGradeNumber =
-  learner.assessmentGradeNumber;
-
 if (
   reportGradeNumber >= 1 &&
   reportGradeNumber <= 3
@@ -4767,40 +4789,19 @@ let level = "";
 const selectedGradeNumber =
   learner.assessmentGradeNumber;
 
-if (selectedGradeNumber === 9) {
-
-  if (totalMarks >= 802) {
-    level = "EE1";
-  } else if (totalMarks >= 667) {
-    level = "EE2";
-  } else if (totalMarks >= 514) {
-    level = "ME1";
-  } else if (totalMarks >= 361) {
-    level = "ME2";
-  } else if (totalMarks >= 271) {
-    level = "AE1";
-  } else if (totalMarks >= 181) {
-    level = "AE2";
-  } else if (totalMarks >= 91) {
-    level = "BE1";
-  } else {
-    level = "BE2";
-  }
-
-} else if (
+if (
   selectedGradeNumber >= 7 &&
-  selectedGradeNumber <= 8
+  selectedGradeNumber <= 9
 ) {
 
-  if (totalMarks >= 676) {
-    level = "EE";
-  } else if (totalMarks >= 361) {
-    level = "ME";
-  } else if (totalMarks >= 181) {
-    level = "AE";
-  } else {
-    level = "BE";
-  }
+  if (totalMarks >= 802) level = "EE1";
+  else if (totalMarks >= 667) level = "EE2";
+  else if (totalMarks >= 514) level = "ME1";
+  else if (totalMarks >= 361) level = "ME2";
+  else if (totalMarks >= 271) level = "AE1";
+  else if (totalMarks >= 181) level = "AE2";
+  else if (totalMarks >= 91) level = "BE1";
+  else level = "BE2";
 
 } else if (
   selectedGradeNumber >= 4 &&
@@ -5065,6 +5066,7 @@ if (!classResultsResult.error) {
         <th style="border:1px solid #ccc; padding:8px;">
           Level
         </th>
+        ${reportGradeNumber >= 7 && reportGradeNumber <= 9 ? '<th style="border:1px solid #ccc; padding:8px;">Points</th>' : ''}
       </tr>
     </thead>
 
@@ -5078,6 +5080,20 @@ if (!classResultsResult.error) {
 
   const result =
     bestResultsByArea[learningAreaId];
+
+  const areaScore = result && result.score !== null ? Number(result.score) : null;
+  let displayLevel = result && result.achievement_level ? result.achievement_level : "—";
+  if (reportGradeNumber >= 7 && reportGradeNumber <= 9 && areaScore !== null) {
+    if (areaScore >= 90) displayLevel = "EE1";
+    else if (areaScore >= 75) displayLevel = "EE2";
+    else if (areaScore >= 58) displayLevel = "ME1";
+    else if (areaScore >= 41) displayLevel = "ME2";
+    else if (areaScore >= 31) displayLevel = "AE1";
+    else if (areaScore >= 21) displayLevel = "AE2";
+    else if (areaScore >= 11) displayLevel = "BE1";
+    else displayLevel = "BE2";
+  }
+  const displayPoints = areaScore === null ? null : (achievementPoints[displayLevel] || null);
 
   return `
     <tr>
@@ -5096,12 +5112,9 @@ if (!classResultsResult.error) {
       </td>
 
       <td style="border:1px solid #ccc; padding:8px; text-align:center;">
-        ${
-  result && result.score !== null && result.achievement_level
-    ? result.achievement_level
-    : "—"
-        }
+        ${displayLevel}
       </td>
+      ${reportGradeNumber >= 7 && reportGradeNumber <= 9 ? `<td style="border:1px solid #ccc; padding:8px; text-align:center;">${displayPoints === null ? "—" : displayPoints}</td>` : ""}
     </tr>
   `;
 
@@ -5121,6 +5134,8 @@ if (!classResultsResult.error) {
     <strong>Total Marks:</strong>
     ${totalMarks}/${totalPossible}
   </p>
+
+  ${reportGradeNumber >= 7 && reportGradeNumber <= 9 ? `<p><strong>Total Points:</strong> ${totalPoints}/72</p>` : ""}
 
   <p>
     <strong>Percentage:</strong>
@@ -5158,6 +5173,11 @@ if (!classResultsResult.error) {
 <div class="report-signoff">
   <div class="signature-block">
     <p><strong>Class Teacher's Signature:</strong></p>
+    <div class="signature-line">________________________________</div>
+  </div>
+
+  <div class="signature-block">
+    <p><strong>Principal's Signature:</strong></p>
     <div class="signature-line">________________________________</div>
   </div>
 
@@ -5695,6 +5715,8 @@ console.log(
 
   const resultCounts = {};
 
+  const pointsTotals = {};
+
 
   learners.forEach(
     function(learner) {
@@ -5705,8 +5727,14 @@ console.log(
       resultCounts[learner.id] =
         0;
 
+      pointsTotals[learner.id] =
+        0;
+
     }
   );
+
+const gradeNumberForMerit =
+  Number(String(selectedGrade).replace("Grade ", "").trim());
 
 message.textContent =
   "Calculating totals...";
@@ -5761,6 +5789,19 @@ const selectedAssessment =
           score;
 
         resultCounts[row.learner_id]++;
+
+        if (gradeNumberForMerit >= 7 && gradeNumberForMerit <= 9) {
+          let areaLevel = "BE2";
+          if (score >= 90) areaLevel = "EE1";
+          else if (score >= 75) areaLevel = "EE2";
+          else if (score >= 58) areaLevel = "ME1";
+          else if (score >= 41) areaLevel = "ME2";
+          else if (score >= 31) areaLevel = "AE1";
+          else if (score >= 21) areaLevel = "AE2";
+          else if (score >= 11) areaLevel = "BE1";
+          const pointValues = { EE1: 8, EE2: 7, ME1: 6, ME2: 5, AE1: 4, AE2: 3, BE1: 2, BE2: 1 };
+          pointsTotals[row.learner_id] += pointValues[areaLevel];
+        }
 
       }
 
@@ -5818,7 +5859,8 @@ message.textContent =
 
 
         if (
-          gradeNumber === 9 &&
+          gradeNumber >= 7 &&
+          gradeNumber <= 9 &&
           count > 0
         ) {
 
@@ -5880,45 +5922,7 @@ message.textContent =
 
         }
 
-        /*
-         * GRADE 7–8
-         */
-
-        else if (
-          (gradeNumber === 7 ||
-           gradeNumber === 8) &&
-          count > 0
-        ) {
-
-          if (total >= 676) {
-
-            achievementLevel =
-              "EE";
-
-          }
-
-          else if (total >= 361) {
-
-            achievementLevel =
-              "ME";
-
-          }
-
-          else if (total >= 181) {
-
-            achievementLevel =
-              "AE";
-
-          }
-
-          else {
-
-            achievementLevel =
-              "BE";
-
-          }
-
-        }
+        /* Grades 7–8 use the same eight overall bands as Grade 9. */
 
 
         return {
@@ -5938,6 +5942,9 @@ message.textContent =
           average:
             average,
 
+          points:
+            pointsTotals[learner.id] || 0,
+
           achievementLevel:
             achievementLevel
 
@@ -5954,7 +5961,7 @@ message.textContent =
   meritData.sort(
     function(a, b) {
 
-      return b.total - a.total;
+      return (b.total - a.total) || (b.points - a.points);
 
     }
   );
@@ -5967,6 +5974,9 @@ message.textContent =
   let previousTotal =
     null;
 
+  let previousPoints =
+    null;
+
   let position =
     0;
 
@@ -5975,8 +5985,8 @@ message.textContent =
     function(row, index) {
 
       if (
-        row.total !==
-        previousTotal
+        row.total !== previousTotal ||
+        row.points !== previousPoints
       ) {
 
         position =
@@ -5984,13 +5994,9 @@ message.textContent =
 
       }
 
-
-      row.position =
-        position;
-
-
-      previousTotal =
-        row.total;
+      row.position = position;
+      previousTotal = row.total;
+      previousPoints = row.points;
 
     }
   );
@@ -6065,6 +6071,10 @@ message.textContent =
             </th>
 
             <th>
+              Total Points /72
+            </th>
+
+            <th>
               Achievement Level
             </th>
 
@@ -6102,6 +6112,10 @@ message.textContent =
 
           <td>
             ${row.average.toFixed(2)}
+          </td>
+
+          <td>
+            ${gradeNumberForMerit >= 7 && gradeNumberForMerit <= 9 ? row.points + "/72" : "—"}
           </td>
 
           <td>
@@ -7696,7 +7710,7 @@ const gradeNumber =
     10
   );
 
-if (gradeNumber === 9) {
+if (gradeNumber >= 7 && gradeNumber <= 9) {
 
   if (score >= 90) {
     level = "EE1";
@@ -7731,7 +7745,7 @@ if (gradeNumber === 9) {
 }
 
     
-    if (gradeNumber === 9) {
+    if (gradeNumber >= 7 && gradeNumber <= 9) {
 
   const grade9Levels = [
     ["EE1", "EE1 — Exceeding Expectations 1"],
@@ -8000,6 +8014,7 @@ const assessmentId =
       .select(`
         achievement_level,
         learner_id,
+        score,
         assessments!inner (
           grade_id,
           learning_area_id
@@ -8042,7 +8057,7 @@ const assessmentId =
    * AE1, AE2, BE1, BE2.
    */
 
-  if (gradeNumber === 9) {
+  if (gradeNumber >= 7 && gradeNumber <= 9) {
 
     let EE1 = 0;
     let EE2 = 0;
@@ -8056,35 +8071,48 @@ const assessmentId =
     rows.forEach(
       function (row) {
 
-        if (row.achievement_level === "EE1") {
+        let analysisLevel = row.achievement_level;
+        if (gradeNumber >= 7 && gradeNumber <= 9 && row.score !== null && row.score !== undefined) {
+          const score = Number(row.score);
+          if (score >= 90) analysisLevel = "EE1";
+          else if (score >= 75) analysisLevel = "EE2";
+          else if (score >= 58) analysisLevel = "ME1";
+          else if (score >= 41) analysisLevel = "ME2";
+          else if (score >= 31) analysisLevel = "AE1";
+          else if (score >= 21) analysisLevel = "AE2";
+          else if (score >= 11) analysisLevel = "BE1";
+          else analysisLevel = "BE2";
+        }
+
+        if (analysisLevel === "EE1") {
           EE1++;
         }
 
-        if (row.achievement_level === "EE2") {
+        if (analysisLevel === "EE2") {
           EE2++;
         }
 
-        if (row.achievement_level === "ME1") {
+        if (analysisLevel === "ME1") {
           ME1++;
         }
 
-        if (row.achievement_level === "ME2") {
+        if (analysisLevel === "ME2") {
           ME2++;
         }
 
-        if (row.achievement_level === "AE1") {
+        if (analysisLevel === "AE1") {
           AE1++;
         }
 
-        if (row.achievement_level === "AE2") {
+        if (analysisLevel === "AE2") {
           AE2++;
         }
 
-        if (row.achievement_level === "BE1") {
+        if (analysisLevel === "BE1") {
           BE1++;
         }
 
-        if (row.achievement_level === "BE2") {
+        if (analysisLevel === "BE2") {
           BE2++;
         }
 
@@ -11012,8 +11040,64 @@ document.addEventListener("DOMContentLoaded", function () {
     const results =
       resultsResult.data || [];
 
+    /* For Grades 7–9, also calculate each learner's points across all nine learning areas. */
+    const totalPointsByLearner = {};
 
-    /* Use results from the specifically selected examination only. */
+    if (gradeNumber >= 7 && gradeNumber <= 9) {
+      const allAreaResultsResult = await db
+        .from("results")
+        .select(`
+          learner_id,
+          score,
+          assessments!inner (
+            learning_area_id,
+            assessment_name,
+            created_at
+          )
+        `)
+        .eq("assessments.grade_id", assessmentGradeId)
+        .eq("assessments.term_id", termResult.data.id)
+        .ilike("assessments.assessment_name", examinationName.trim());
+
+      if (allAreaResultsResult.error) {
+        throw allAreaResultsResult.error;
+      }
+
+      const latestAreaResults = {};
+      (allAreaResultsResult.data || []).forEach(function(row) {
+        if (row.score === null || row.score === undefined) return;
+        const learnerId = row.learner_id;
+        const areaIdForPoints = row.assessments?.learning_area_id;
+        if (!areaIdForPoints) return;
+        if (!latestAreaResults[learnerId]) latestAreaResults[learnerId] = {};
+        const current = latestAreaResults[learnerId][areaIdForPoints];
+        const createdAt = row.assessments?.created_at || "";
+        if (!current || createdAt > current.createdAt) {
+          latestAreaResults[learnerId][areaIdForPoints] = {
+            score: Number(row.score),
+            createdAt: createdAt
+          };
+        }
+      });
+
+      Object.keys(latestAreaResults).forEach(function(learnerId) {
+        let sum = 0;
+        Object.values(latestAreaResults[learnerId]).forEach(function(item) {
+          const score = Number(item.score);
+          if (score >= 90) sum += 8;
+          else if (score >= 75) sum += 7;
+          else if (score >= 58) sum += 6;
+          else if (score >= 41) sum += 5;
+          else if (score >= 31) sum += 4;
+          else if (score >= 21) sum += 3;
+          else if (score >= 11) sum += 2;
+          else sum += 1;
+        });
+        totalPointsByLearner[learnerId] = sum;
+      });
+    }
+
+    /* Use results from the specifically selected examination only for the per-area score. */
 
     const latestResults = {};
 
@@ -11041,20 +11125,28 @@ document.addEventListener("DOMContentLoaded", function () {
           return;
         }
 
+        let reportLevel = result.achievement_level;
+        let reportPoints = null;
+        if (gradeNumber >= 7 && gradeNumber <= 9) {
+          const score = Number(result.score);
+          if (score >= 90) reportLevel = "EE1";
+          else if (score >= 75) reportLevel = "EE2";
+          else if (score >= 58) reportLevel = "ME1";
+          else if (score >= 41) reportLevel = "ME2";
+          else if (score >= 31) reportLevel = "AE1";
+          else if (score >= 21) reportLevel = "AE2";
+          else if (score >= 11) reportLevel = "BE1";
+          else reportLevel = "BE2";
+          reportPoints = { EE1: 8, EE2: 7, ME1: 6, ME2: 5, AE1: 4, AE2: 3, BE1: 2, BE2: 1 }[reportLevel];
+        }
+
         reportRows.push({
-
-          assessment_number:
-            learner.assessment_number || "-",
-
-          full_name:
-            learner.full_name,
-
-          score:
-            result.score,
-
-          achievement_level:
-            result.achievement_level
-
+          assessment_number: learner.assessment_number || "-",
+          full_name: learner.full_name,
+          score: result.score,
+          achievement_level: reportLevel,
+          points: reportPoints,
+          total_points: totalPointsByLearner[learner.id] || 0
         });
 
       }
@@ -11146,21 +11238,26 @@ document.addEventListener("DOMContentLoaded", function () {
 
     reportRows.forEach(
       function (row) {
+        let level = row.achievement_level;
 
-        const level =
-          row.achievement_level;
-
-        if (
-          Object.prototype.hasOwnProperty.call(
-            levelCounts,
-            level
-          )
-        ) {
-
-          levelCounts[level]++;
-
+        // For Grades 7–9, classify each learner using the same
+        // eight score bands used in the learning-area table.
+        if (gradeNumber >= 7 && gradeNumber <= 9) {
+          const score = Number(row.score);
+          if (row.score === null || row.score === undefined || row.score === "") return;
+          if (score >= 90) level = "EE1";
+          else if (score >= 75) level = "EE2";
+          else if (score >= 58) level = "ME1";
+          else if (score >= 41) level = "ME2";
+          else if (score >= 31) level = "AE1";
+          else if (score >= 21) level = "AE2";
+          else if (score >= 11) level = "BE1";
+          else level = "BE2";
         }
 
+        if (Object.prototype.hasOwnProperty.call(levelCounts, level)) {
+          levelCounts[level]++;
+        }
       }
     );
 
@@ -11225,6 +11322,7 @@ document.addEventListener("DOMContentLoaded", function () {
             <th>SCORE</th>
 
             <th>LEVEL</th>
+            ${gradeNumber >= 7 && gradeNumber <= 9 ? "<th>POINTS /8</th>" : ""}
 
           </tr>
 
@@ -11260,6 +11358,7 @@ document.addEventListener("DOMContentLoaded", function () {
             <td>
               ${row.achievement_level}
             </td>
+            ${gradeNumber >= 7 && gradeNumber <= 9 ? `<td>${row.points}</td>` : ""}
 
           </tr>
 
@@ -11344,25 +11443,21 @@ document.addEventListener("DOMContentLoaded", function () {
 
         <tbody>
 
-          <tr>
-            <td>EE</td>
-            <td>${levelCounts.EE}</td>
-          </tr>
-
-          <tr>
-            <td>ME</td>
-            <td>${levelCounts.ME}</td>
-          </tr>
-
-          <tr>
-            <td>AE</td>
-            <td>${levelCounts.AE}</td>
-          </tr>
-
-          <tr>
-            <td>BE</td>
-            <td>${levelCounts.BE}</td>
-          </tr>
+          ${gradeNumber >= 7 && gradeNumber <= 9 ? `
+            <tr><td>EE1</td><td>${levelCounts.EE1}</td></tr>
+            <tr><td>EE2</td><td>${levelCounts.EE2}</td></tr>
+            <tr><td>ME1</td><td>${levelCounts.ME1}</td></tr>
+            <tr><td>ME2</td><td>${levelCounts.ME2}</td></tr>
+            <tr><td>AE1</td><td>${levelCounts.AE1}</td></tr>
+            <tr><td>AE2</td><td>${levelCounts.AE2}</td></tr>
+            <tr><td>BE1</td><td>${levelCounts.BE1}</td></tr>
+            <tr><td>BE2</td><td>${levelCounts.BE2}</td></tr>
+          ` : `
+            <tr><td>EE</td><td>${levelCounts.EE}</td></tr>
+            <tr><td>ME</td><td>${levelCounts.ME}</td></tr>
+            <tr><td>AE</td><td>${levelCounts.AE}</td></tr>
+            <tr><td>BE</td><td>${levelCounts.BE}</td></tr>
+          `}
 
         </tbody>
 

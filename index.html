@@ -1686,6 +1686,13 @@
   <div class="form-grid">
 
     <div>
+      <label for="feeGradeFilter">Grade</label>
+      <select id="feeGradeFilter">
+        <option value="">All Grades</option>
+      </select>
+    </div>
+
+    <div>
       <label for="feeLearner">
         Learner
       </label>
@@ -1775,6 +1782,13 @@
   <h2>Record Payment</h2>
 
   <div class="form-grid">
+
+    <div>
+      <label for="paymentGradeFilter">Grade</label>
+      <select id="paymentGradeFilter">
+        <option value="">All Grades</option>
+      </select>
+    </div>
 
     <div>
       <label for="paymentLearner">
@@ -1891,6 +1905,13 @@
   <div class="form-grid">
 
     <div>
+      <label for="balanceGradeFilter">Grade</label>
+      <select id="balanceGradeFilter">
+        <option value="">All Grades</option>
+      </select>
+    </div>
+
+    <div>
       <label for="balanceLearner">
         Learner
       </label>
@@ -1943,6 +1964,13 @@
     <div class="form-grid">
 
       <div>
+      <label for="statementGradeFilter">Grade</label>
+      <select id="statementGradeFilter">
+        <option value="">All Grades</option>
+      </select>
+    </div>
+
+    <div>
         <label for="statementLearner">
           Learner
         </label>
@@ -8305,6 +8333,55 @@ document
     "change",
     loadResultsAnalysis
   );
+/* ================= FEES GRADE FILTERS ================= */
+async function setupFeeGradeLearnerFilter(gradeSelectId, learnerSelectId) {
+  const gradeSelect = document.getElementById(gradeSelectId);
+  const learnerSelect = document.getElementById(learnerSelectId);
+  if (!gradeSelect || !learnerSelect) return;
+
+  const [gradesResult, learnersResult] = await Promise.all([
+    db.from("grades").select("id, grade_number").order("grade_number"),
+    db.from("learners")
+      .select("id, assessment_number, full_name, grade_id")
+      .eq("status", "Active")
+      .order("full_name")
+  ]);
+  if (gradesResult.error || learnersResult.error) {
+    console.error("FEES GRADE FILTER ERROR:", gradesResult.error || learnersResult.error);
+    return;
+  }
+
+  const grades = gradesResult.data || [];
+  const learners = learnersResult.data || [];
+  gradeSelect.innerHTML = '<option value="">All Grades</option>';
+  grades.forEach(grade => {
+    const option = document.createElement("option");
+    option.value = grade.id;
+    option.textContent = "Grade " + grade.grade_number;
+    gradeSelect.appendChild(option);
+  });
+
+  function refreshLearners() {
+    const selectedGrade = gradeSelect.value;
+    const previousLearner = learnerSelect.value;
+    learnerSelect.innerHTML = '<option value="">Select Learner</option>';
+    learners
+      .filter(learner => !selectedGrade || String(learner.grade_id) === String(selectedGrade))
+      .forEach(learner => {
+        const option = document.createElement("option");
+        option.value = learner.id;
+        option.textContent = (learner.assessment_number || learner.admission_number || "") +
+          " — " + learner.full_name;
+        learnerSelect.appendChild(option);
+      });
+    if ([...learnerSelect.options].some(option => option.value === previousLearner)) {
+      learnerSelect.value = previousLearner;
+    }
+  }
+  gradeSelect.addEventListener("change", refreshLearners);
+  refreshLearners();
+}
+
 /* ================= FEES SETUP ================= */
 
 async function setupFees() {
@@ -8327,55 +8404,7 @@ async function setupFees() {
   }
 
 
-  /* LOAD LEARNERS */
-
-  const learnerResult =
-    await db
-      .from("learners")
-      .select(
-        "id, admission_number, full_name"
-      )
-      .eq(
-        "status",
-        "Active"
-      )
-      .order(
-        "full_name"
-      );
-
-  if (learnerResult.error) {
-
-    console.error(
-      learnerResult.error
-    );
-
-    return;
-  }
-
-
-  learnerSelect.innerHTML =
-    '<option value="">Select Learner</option>';
-
-  (learnerResult.data || []).forEach(
-    function (learner) {
-
-      const option =
-        document.createElement("option");
-
-      option.value =
-        learner.id;
-
-      option.textContent =
-        learner.assessment_number +
-        " — " +
-        learner.full_name;
-
-      learnerSelect.appendChild(
-        option
-      );
-
-    }
-  );
+  await setupFeeGradeLearnerFilter("feeGradeFilter", "feeLearner");
 
 
   /* LOAD CURRENT ACADEMIC YEAR */
@@ -8426,50 +8455,49 @@ async function setupFees() {
   );
 
 
-  /* LOAD TERMS */
-
-  const termResult =
-    await db
-      .from("terms")
-      .select(
-        "id, term_number"
-      )
-      .order(
-        "term_number"
-      );
-
-  if (termResult.error) {
-
-    console.error(
-      termResult.error
-    );
-
-    return;
-  }
-
+  /* LOAD TERMS FOR THE SELECTED ACADEMIC YEAR ONLY */
 
   termSelect.innerHTML =
     '<option value="">Select Term</option>';
 
-  (termResult.data || []).forEach(
-    function (term) {
+  yearSelect.addEventListener("change", function () {
+    loadFeeTerms(yearSelect.value);
+  });
 
-      const option =
-        document.createElement("option");
+  // Load terms only after an academic year has been selected.
+  if (yearSelect.value) {
+    await loadFeeTerms(yearSelect.value);
+  }
 
-      option.value =
-        term.id;
+}
 
-      option.textContent =
-        "Term " +
-        term.term_number;
+async function loadFeeTerms(yearId) {
 
-      termSelect.appendChild(
-        option
-      );
+  const termSelect = document.getElementById("feeTerm");
+  if (!termSelect) return;
 
-    }
-  );
+  termSelect.innerHTML =
+    '<option value="">Select Term</option>';
+
+  if (!yearId) return;
+
+  const termResult = await db
+    .from("terms")
+    .select("id, term_number")
+    .eq("academic_year_id", yearId)
+    .order("term_number");
+
+  if (termResult.error) {
+    console.error("Error loading fee terms:", termResult.error);
+    return;
+  }
+
+  (termResult.data || []).forEach(function (term) {
+    const option = document.createElement("option");
+    option.value = term.id;
+    option.textContent = "Term " + term.term_number;
+    termSelect.appendChild(option);
+  });
 
 }
 
@@ -8631,62 +8659,7 @@ async function recordPayment(event) {
   /* ================= PAYMENT LEARNER SETUP ================= */
 
 async function setupPaymentLearners() {
-
-  const learnerSelect =
-    document.getElementById("paymentLearner");
-
-  if (!learnerSelect) {
-    return;
-  }
-
-  const result =
-    await db
-      .from("learners")
-      .select(
-        "id, admission_number, full_name"
-      )
-      .eq(
-        "status",
-        "Active"
-      )
-      .order(
-        "full_name"
-      );
-
-  if (result.error) {
-
-    console.error(
-      "PAYMENT LEARNER ERROR:",
-      result.error
-    );
-
-    return;
-  }
-
-  learnerSelect.innerHTML =
-    '<option value="">Select Learner</option>';
-
-  (result.data || []).forEach(
-    function (learner) {
-
-      const option =
-        document.createElement("option");
-
-      option.value =
-        learner.id;
-
-      option.textContent =
-        learner.assessment_number +
-        " — " +
-        learner.full_name;
-
-      learnerSelect.appendChild(
-        option
-      );
-
-    }
-  );
-
+  await setupFeeGradeLearnerFilter("paymentGradeFilter", "paymentLearner");
 }
 
 document.addEventListener(
@@ -8797,62 +8770,7 @@ async function loadFeeBalance() {
   /* ================= BALANCE LEARNER SETUP ================= */
 
 async function setupBalanceLearners() {
-
-  const learnerSelect =
-    document.getElementById("balanceLearner");
-
-  if (!learnerSelect) {
-    return;
-  }
-
-  const result =
-    await db
-      .from("learners")
-      .select(
-        "id, admission_number, full_name"
-      )
-      .eq(
-        "status",
-        "Active"
-      )
-      .order(
-        "full_name"
-      );
-
-  if (result.error) {
-
-    console.error(
-      "BALANCE LEARNER ERROR:",
-      result.error
-    );
-
-    return;
-  }
-
-  learnerSelect.innerHTML =
-    '<option value="">Select Learner</option>';
-
-  (result.data || []).forEach(
-    function (learner) {
-
-      const option =
-        document.createElement("option");
-
-      option.value =
-        learner.id;
-
-      option.textContent =
-        learner.assessment_number +
-        " — " +
-        learner.full_name;
-
-      learnerSelect.appendChild(
-        option
-      );
-
-    }
-  );
-
+  await setupFeeGradeLearnerFilter("balanceGradeFilter", "balanceLearner");
 }
 
 document.addEventListener(
@@ -8865,62 +8783,7 @@ document.addEventListener(
   /* ================= STATEMENT LEARNER SETUP ================= */
 
 async function setupStatementLearners() {
-
-  const learnerSelect =
-    document.getElementById("statementLearner");
-
-  if (!learnerSelect) {
-    return;
-  }
-
-  const result =
-    await db
-      .from("learners")
-      .select(
-        "id, admission_number, full_name"
-      )
-      .eq(
-        "status",
-        "Active"
-      )
-      .order(
-        "full_name"
-      );
-
-  if (result.error) {
-
-    console.error(
-      "STATEMENT LEARNER ERROR:",
-      result.error
-    );
-
-    return;
-  }
-
-  learnerSelect.innerHTML =
-    '<option value="">Select Learner</option>';
-
-  (result.data || []).forEach(
-    function (learner) {
-
-      const option =
-        document.createElement("option");
-
-      option.value =
-        learner.id;
-
-      option.textContent =
-        learner.assessment_number +
-        " — " +
-        learner.full_name;
-
-      learnerSelect.appendChild(
-        option
-      );
-
-    }
-  );
-
+  await setupFeeGradeLearnerFilter("statementGradeFilter", "statementLearner");
 }
 
 

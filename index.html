@@ -797,7 +797,6 @@
   type="button"
   id="receiptsMenuButton"
   data-section="receipts"
-  onclick="statementLearnerLoader()"
 >
   Receipts & Statements
       </button>
@@ -2024,6 +2023,13 @@
     <h2>Generate Payment Receipt</h2>
 
     <div class="form-grid">
+
+      <div>
+        <label for="receiptGradeFilter">Grade</label>
+        <select id="receiptGradeFilter">
+          <option value="">All Grades</option>
+        </select>
+      </div>
 
       <div>
         <label for="receiptPayment">
@@ -8786,6 +8792,8 @@ async function setupStatementLearners() {
   await setupFeeGradeLearnerFilter("statementGradeFilter", "statementLearner");
 }
 
+document.addEventListener("DOMContentLoaded", setupStatementLearners);
+
 
   /* ================= FEE STATEMENT ================= */
 
@@ -9046,83 +9054,64 @@ async function loadFeeStatement() {
   <script>
     async function setupReceiptPayments() {
 
-  const paymentSelect =
-    document.getElementById("receiptPayment");
+  const gradeSelect = document.getElementById("receiptGradeFilter");
+  const paymentSelect = document.getElementById("receiptPayment");
+  if (!gradeSelect || !paymentSelect) return;
 
-  if (!paymentSelect) {
-    return;
-  }
+  paymentSelect.innerHTML = '<option value="">Loading payments...</option>';
 
-  paymentSelect.innerHTML =
-    '<option value="">Loading payments...</option>';
-
-  const result =
-    await db
-      .from("payments")
+  const [gradesResult, paymentsResult] = await Promise.all([
+    db.from("grades").select("id, grade_number").order("grade_number"),
+    db.from("payments")
       .select(`
-        id,
-        amount,
-        payment_date,
-        payment_method,
-        reference_number,
-        learners (
-          admission_number,
-          full_name
-        )
+        id, amount, payment_date, payment_method, reference_number,
+        learners ( id, admission_number, assessment_number, full_name, grade_id )
       `)
-      .order(
-        "payment_date",
-        {
-          ascending: false
-        }
-      );
+      .order("payment_date", { ascending: false })
+  ]);
 
-  if (result.error) {
-
-    console.error(
-      "RECEIPT PAYMENT ERROR:",
-      result.error
-    );
-
-    paymentSelect.innerHTML =
-      '<option value="">Unable to load payments</option>';
-
+  if (gradesResult.error || paymentsResult.error) {
+    console.error("RECEIPT FILTER LOAD ERROR:", gradesResult.error || paymentsResult.error);
+    paymentSelect.innerHTML = '<option value="">Unable to load payments</option>';
     return;
   }
 
-  paymentSelect.innerHTML =
-    '<option value="">Select Payment</option>';
+  gradeSelect.innerHTML = '<option value="">All Grades</option>';
+  (gradesResult.data || []).forEach(grade => {
+    const option = document.createElement("option");
+    option.value = grade.id;
+    option.textContent = "Grade " + grade.grade_number;
+    gradeSelect.appendChild(option);
+  });
 
-  (result.data || []).forEach(
-    function(payment) {
-
-      const option =
-        document.createElement("option");
-
-      option.value =
-        payment.id;
-
-      option.textContent =
-        payment.learners.admission_number +
-        " — " +
-        payment.learners.full_name +
-        " — KSh " +
-        Number(payment.amount).toLocaleString() +
-        " — " +
-        payment.payment_method;
-
-      paymentSelect.appendChild(option);
-
+  const payments = paymentsResult.data || [];
+  function refreshReceiptPayments() {
+    const selectedGrade = gradeSelect.value;
+    const previousPayment = paymentSelect.value;
+    paymentSelect.innerHTML = '<option value="">Select Payment</option>';
+    payments
+      .filter(payment => payment.learners && (!selectedGrade || String(payment.learners.grade_id) === String(selectedGrade)))
+      .forEach(payment => {
+        const learner = payment.learners;
+        const option = document.createElement("option");
+        option.value = payment.id;
+        option.textContent =
+          (learner.assessment_number || learner.admission_number || "") +
+          " — " + learner.full_name + " — KSh " +
+          Number(payment.amount).toLocaleString() + " — " + payment.payment_method;
+        paymentSelect.appendChild(option);
+      });
+    if ([...paymentSelect.options].some(option => option.value === previousPayment)) {
+      paymentSelect.value = previousPayment;
     }
-  );
+  }
+
+  gradeSelect.addEventListener("change", refreshReceiptPayments);
+  refreshReceiptPayments();
 }
 
-document.addEventListener(
-  "DOMContentLoaded",
-  function() {
-    setupReceiptPayments();
-  }
-);
+document.addEventListener("DOMContentLoaded", setupReceiptPayments);
+
 async function statementLearnerLoader() {
 
     const learnerSelect =
